@@ -47,9 +47,9 @@ claude mcp add --transport http gpp-schain-supply-auditor \
 
 | PPE Event | Price (USD) | Charged When | `$0.000` Waived When |
 | --- | --- | --- | --- |
-| `gpp_string_audit` | **`$0.005`** | Valid IAB GPP v1.1 string decoded | Malformed input or duplicate `requestId` |
-| `schain_graph_audit` | **`$0.002`** | Valid `schain` graph validated | Empty/malformed/unreachable error or duplicate `requestId` |
-| `us_privacy_bundle_audit` | **`$0.005`** | Combined GPP + `schain` audit | Error or duplicate `requestId` |
+| `gpp_string_audit` | **`$0.01`** | Valid IAB GPP v1.1 string decoded | Malformed input or duplicate `requestId` |
+| `schain_graph_audit` | **`$0.02`** | Valid `schain` graph validated | Empty/malformed/unreachable error or duplicate `requestId` |
+| `us_privacy_bundle_audit` | **`$0.025`** | Combined GPP + `schain` audit | Error or duplicate `requestId` |
 
 ## Ready-to-Import `n8n` Workflow
 
