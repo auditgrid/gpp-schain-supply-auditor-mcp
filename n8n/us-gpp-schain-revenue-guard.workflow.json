@@ -1,0 +1,304 @@
+{
+  "name": "US IAB GPP & OpenRTB schain Revenue Guard",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000001",
+      "name": "Daily Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "actorBaseUrl",
+              "value": "https://auditgrid--gpp-schain-supply-auditor.apify.actor",
+              "type": "string"
+            },
+            {
+              "id": "cfg-2",
+              "name": "publisherDomain",
+              "value": "={{ $env.US_PUBLISHER_DOMAIN || 'demo-us-pub.example' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-3",
+              "name": "sampleGppString",
+              "value": "={{ $env.GPP_SAMPLE_STRING || 'DBABrw~BVVqAAAAAaA~BVoAAABo.QA' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-4",
+              "name": "sampleSchain",
+              "value": "={{ $env.OPENRTB_SCHAIN || '1.0,1!ssp-one.example,pub-44021,1,req-1,Publisher,demo-us-pub.example' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-5",
+              "name": "expectedJurisdictions",
+              "value": "={{ ['usnat', 'usca'] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000002",
+      "name": "Audit Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.actorBaseUrl }}/v1/audit-gpp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ gppString: $json.sampleGppString, expectedJurisdictions: $json.expectedJurisdictions, requestId: 'gpp-' + $now.toFormat('yyyy-MM-dd') }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000003",
+      "name": "Audit GPP String (v1.1)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.actorBaseUrl }}/v1/validate-schain",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ schain: $json.sampleSchain, publisherDomain: $json.publisherDomain, adsTxtType: 'ads.txt', fetchUpstream: true, requestId: 'schain-' + $now.toFormat('yyyy-MM-dd') }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000004",
+      "name": "Validate OpenRTB schain",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 420]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-gpp",
+              "leftValue": "={{ $json.compliant === false || ($json.issueCount || 0) > 0 || $json.adServingEligibility === 'DROP_RISK_MALFORMED' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000005",
+      "name": "IF GPP Issues Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [940, 180]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-schain",
+              "leftValue": "={{ $json.validChain === false || ($json.issueCount || 0) > 0 || $json.dv360RiskLevel === 'HIGH' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000006",
+      "name": "IF schain Issues Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [940, 420]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#adops-us-privacy",
+          "mode": "name"
+        },
+        "text": "={{ ':warning: *US GPP v1.1 Privacy Alert*\\nCompliant: `' + $json.compliant + '` | Eligibility: `' + $json.adServingEligibility + '` | Critical: `' + ($json.criticalCount || 0) + '` | Issues: `' + ($json.issueCount || 0) + '`\\nFlags: `' + (($json.issues || []).map(i => i.code).join(', ') || 'none') + '`\\nBilled: `$' + ($json.chargedUsd || 0) + '`' }}",
+        "otherOptions": {}
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000007",
+      "name": "Slack Alert (#adops-us-privacy GPP)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1200, 160]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#adops-us-privacy",
+          "mode": "name"
+        },
+        "text": "={{ ':rotating_light: *OpenRTB schain Multi-Hop Alert* (`' + $json.target + '`)\\nValid Chain: `' + $json.validChain + '` | DV360 Risk: `' + $json.dv360RiskLevel + '` | Critical: `' + ($json.criticalCount || 0) + '` | Issues: `' + ($json.issueCount || 0) + '`\\nFlags: `' + (($json.issues || []).map(i => i.code).join(', ') || 'none') + '`\\nBilled: `$' + ($json.chargedUsd || 0) + '`' }}",
+        "otherOptions": {}
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000008",
+      "name": "Slack Alert (#adops-us-privacy schain)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1200, 400]
+    },
+    {
+      "parameters": {
+        "content": "## Setup Guide (3 Steps)\n\n1. **Set Environment Variables in n8n:**\n   - `APIFY_TOKEN`: Personal API token from `https://console.apify.com/settings/integrations`.\n   - `US_PUBLISHER_DOMAIN`, `GPP_SAMPLE_STRING`, `OPENRTB_SCHAIN` *(optional)*: Your live US programmatic fixtures.\n2. **Review `Audit Config` node:**\n   - `actorBaseUrl` is pre-configured to `https://auditgrid--gpp-schain-supply-auditor.apify.actor`.\n   - Adjust `expectedJurisdictions` (e.g. `['usnat', 'usca', 'usva', 'usco']`).\n3. **Connect Slack credentials:**\n   - Authorize Slack in both alert nodes targeting `#adops-us-privacy`.",
+        "height": 340,
+        "width": 380,
+        "color": 4
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000009",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-200, 140]
+    },
+    {
+      "parameters": {
+        "content": "## Fail-Closed `$0` Billing (Apify PPE)\n\n- **`gpp_string_audit`**: `$0.005` per valid GPP v1.1 string (malformed/empty/truncated = `$0.000`).\n- **`schain_graph_audit`**: `$0.002` per validated OpenRTB `schain` v1.0 graph (malformed or unreachable upstream = `$0.000`).\n- **`us_privacy_bundle_audit`**: `$0.005` for single-call combined audits via `/v1/audit-bundle`.\n- Duplicate `requestId` retries are idempotent and bill **`$0.000`**.",
+        "height": 210,
+        "width": 460,
+        "color": 6
+      },
+      "id": "b2c3d4e5-2222-4000-8000-000000000010",
+      "name": "Fail-Closed $0 Billing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [440, -70]
+    }
+  ],
+  "connections": {
+    "Daily Schedule Trigger": {
+      "main": [
+        [
+          { "node": "Audit Config", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Audit Config": {
+      "main": [
+        [
+          { "node": "Audit GPP String (v1.1)", "type": "main", "index": 0 },
+          { "node": "Validate OpenRTB schain", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Audit GPP String (v1.1)": {
+      "main": [
+        [
+          { "node": "IF GPP Issues Found", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Validate OpenRTB schain": {
+      "main": [
+        [
+          { "node": "IF schain Issues Found", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "IF GPP Issues Found": {
+      "main": [
+        [
+          { "node": "Slack Alert (#adops-us-privacy GPP)", "type": "main", "index": 0 }
+        ],
+        []
+      ]
+    },
+    "IF schain Issues Found": {
+      "main": [
+        [
+          { "node": "Slack Alert (#adops-us-privacy schain)", "type": "main", "index": 0 }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    { "name": "adtech" },
+    { "name": "iab-gpp" },
+    { "name": "openrtb-schain" },
+    { "name": "apify-mcp" }
+  ]
+}

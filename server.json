@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.auditgrid/gpp-schain-supply-auditor",
+  "description": "US IAB GPP v1.1 20-state Fibonacci privacy decoder and OpenRTB schain multi-hop supply-path validator.",
+  "version": "1.0.2",
+  "repository": {
+    "url": "https://github.com/auditgrid/gpp-schain-supply-auditor-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://auditgrid--gpp-schain-supply-auditor.apify.actor/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer <YOUR_APIFY_TOKEN> from https://console.apify.com/settings/integrations",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
